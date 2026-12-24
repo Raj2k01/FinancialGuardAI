@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: finguard-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/finguard}
+    username: ${DB_USERNAME:finguard}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+server:
+  port: 8080
+  error:
+    include-message: never
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
