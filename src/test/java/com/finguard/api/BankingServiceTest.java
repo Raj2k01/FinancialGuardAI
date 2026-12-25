@@ -13,11 +13,11 @@ class BankingServiceTest {
   @Test void createsPendingTransfer() {
     var accounts=mock(AccountRepository.class); var transfers=mock(TransferRepository.class);
     var account=new Account("ACC100","Demo User","INR");
-    when(accounts.findById(account.id)).thenReturn(Optional.of(account));
+    when(accounts.findById(account.getId())).thenReturn(Optional.of(account));
     when(transfers.findByIdempotencyKey("key-1")).thenReturn(Optional.empty());
     when(transfers.save(any())).thenAnswer(inv->inv.getArgument(0));
     var service=new BankingService(accounts,transfers);
-    var result=service.createTransfer("key-1",new CreateTransfer(account.id,new BigDecimal("100.00"),"ACC200"));
+    var result=service.createTransfer("key-1",new CreateTransfer(account.getId(),new BigDecimal("100.00"),"ACC200"));
     assertEquals("PENDING",result.status().name());
     assertEquals(new BigDecimal("100.00"),result.amount());
   }
@@ -26,7 +26,7 @@ class BankingServiceTest {
     var account=new Account("ACC100","Demo User","INR");
     var previous=new com.finguard.api.domain.Transfer(account,"same",new BigDecimal("50.00"),"ACC200");
     when(transfers.findByIdempotencyKey("same")).thenReturn(Optional.of(previous));
-    var result=new BankingService(accounts,transfers).createTransfer("same",new CreateTransfer(account.id,new BigDecimal("50.00"),"ACC200"));
+    var result=new BankingService(accounts,transfers).createTransfer("same",new CreateTransfer(account.getId(),new BigDecimal("50.00"),"ACC200"));
     assertEquals(previous.id,result.id()); verify(transfers,never()).save(any());
   }
 }

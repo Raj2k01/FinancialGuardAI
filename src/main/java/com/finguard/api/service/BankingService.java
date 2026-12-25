@@ -25,13 +25,13 @@ public class BankingService {
     var existing=transfers.findByIdempotencyKey(key);
     if (existing.isPresent()) return replayOrConflict(existing.get(),request);
     Account account=accounts.findById(request.accountId()).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Account not found"));
-    if (account.status!=AccountStatus.ACTIVE) throw new ResponseStatusException(HttpStatus.CONFLICT,"Account is not active");
-    if (account.accountNumber.equals(request.destinationAccount())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Self transfer not allowed");
+    if (account.getStatus()!=AccountStatus.ACTIVE) throw new ResponseStatusException(HttpStatus.CONFLICT,"Account is not active");
+    if (account.getAccountNumber().equals(request.destinationAccount())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Self transfer not allowed");
     // Phase 1 records an instruction only. No balance is debited or money moved.
     return TransferView.from(transfers.save(new Transfer(account,key,request.amount(),request.destinationAccount())));
   }
   private TransferView replayOrConflict(Transfer previous,CreateTransfer request) {
-    if (!previous.account.id.equals(request.accountId()) || previous.amount.compareTo(request.amount())!=0 || !previous.destinationAccount.equals(request.destinationAccount()))
+    if (!previous.account.getId().equals(request.accountId()) || previous.amount.compareTo(request.amount())!=0 || !previous.destinationAccount.equals(request.destinationAccount()))
       throw new ResponseStatusException(HttpStatus.CONFLICT,"Idempotency key reused with different payload");
     return TransferView.from(previous);
   }

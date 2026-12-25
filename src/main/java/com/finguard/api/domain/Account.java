@@ -1,18 +1,66 @@
 package com.finguard.api.domain;
+
 import jakarta.persistence.*;
+
 import java.time.Instant;
 import java.util.UUID;
-@Entity @Table(name="accounts")
+
+@Entity
+@Table(name = "accounts")
 public class Account {
-  @Id public UUID id;
-  @Column(name="account_number",nullable=false,unique=true) public String accountNumber;
-  @Column(name="owner_name",nullable=false) public String ownerName;
-  @Column(nullable=false,length=3) public String currency;
-  @Enumerated(EnumType.STRING) @Column(nullable=false) public AccountStatus status;
-  @Column(name="created_at",nullable=false) public Instant createdAt;
-  protected Account() {}
-  public Account(String number,String owner,String currency) {
-    id=UUID.randomUUID(); accountNumber=number; ownerName=owner; this.currency=currency;
-    status=AccountStatus.ACTIVE; createdAt=Instant.now();
-  }
+
+    @Id
+    private UUID id;
+
+    @Column(name = "account_number", nullable = false, unique = true)
+    private String accountNumber;
+
+    @Column(name = "owner_name", nullable = false)
+    private String ownerName;
+
+    @Column(nullable = false, length = 3)
+    private String currency;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private AccountStatus status;
+
+    @Column(name = "created_at", nullable = false)
+    private Instant createdAt;
+
+    protected Account() {
+    }
+
+    public Account(String number, String owner, String currency) {
+        this.id = UUID.randomUUID();
+        this.accountNumber = number;
+        this.ownerName = owner;
+        this.currency = currency;
+        this.status = AccountStatus.ACTIVE;
+        this.createdAt = Instant.now();
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public String getAccountNumber() {
+        return accountNumber;
+    }
+
+    public String getOwnerName() {
+        return ownerName;
+    }
+
+    public String getCurrency() {
+        return currency;
+    }
+
+    public AccountStatus getStatus() {
+        return status;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
 }

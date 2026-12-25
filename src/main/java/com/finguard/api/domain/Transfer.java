@@ -16,7 +16,7 @@ public class Transfer {
   protected Transfer() {}
   public Transfer(Account account,String key,BigDecimal amount,String destination) {
     id=UUID.randomUUID(); this.account=account; idempotencyKey=key; this.amount=amount;
-    currency=account.currency; destinationAccount=destination;
+    currency=account.getCurrency(); destinationAccount=destination;
     status=TransactionStatus.PENDING; createdAt=Instant.now();
   }
 }
