@@ -1,5 +1,12 @@
 package com.finguard.api.repository;
+
 import com.finguard.api.domain.Account;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+
 import java.util.UUID;
-public interface AccountRepository extends JpaRepository<Account,UUID> { boolean existsByAccountNumber(String accountNumber); }
+
+public interface AccountRepository extends JpaRepository<Account, UUID> {
+
+    boolean existsByAccountNumber(String accountNumber);
+}

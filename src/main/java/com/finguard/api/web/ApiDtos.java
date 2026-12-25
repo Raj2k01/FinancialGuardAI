@@ -13,7 +13,6 @@ public final class ApiDtos {
     private ApiDtos() {
     }
 
-    // ACCOUNT REQUEST
     public record CreateAccount(
 
             @NotBlank
@@ -31,16 +30,13 @@ public final class ApiDtos {
     ) {
     }
 
-    // ACCOUNT RESPONSE
     public record AccountView(
-
             UUID id,
             String accountNumber,
             String ownerName,
             String currency,
             AccountStatus status,
             Instant createdAt
-
     ) {
 
         public static AccountView from(Account account) {
@@ -56,7 +52,6 @@ public final class ApiDtos {
         }
     }
 
-    // TRANSACTION REQUEST
     public record CreateTransfer(
 
             @NotNull
@@ -74,9 +69,7 @@ public final class ApiDtos {
     ) {
     }
 
-    // TRANSACTION RESPONSE
     public record TransferView(
-
             UUID id,
             UUID accountId,
             BigDecimal amount,
@@ -84,22 +77,18 @@ public final class ApiDtos {
             String destinationAccount,
             TransactionStatus status,
             Instant createdAt
-
     ) {
 
         public static TransferView from(Transfer transfer) {
 
             return new TransferView(
-                    transfer.id,
-
-                    // FIX: Access account ID through getter
-                    transfer.account.getId(),
-
-                    transfer.amount,
-                    transfer.currency,
-                    transfer.destinationAccount,
-                    transfer.status,
-                    transfer.createdAt
+                    transfer.getId(),
+                    transfer.getAccount().getId(),
+                    transfer.getAmount(),
+                    transfer.getCurrency(),
+                    transfer.getDestinationAccount(),
+                    transfer.getStatus(),
+                    transfer.getCreatedAt()
             );
         }
     }

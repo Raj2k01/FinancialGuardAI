@@ -31,10 +31,10 @@ public class Account {
     protected Account() {
     }
 
-    public Account(String number, String owner, String currency) {
+    public Account(String accountNumber, String ownerName, String currency) {
         this.id = UUID.randomUUID();
-        this.accountNumber = number;
-        this.ownerName = owner;
+        this.accountNumber = accountNumber;
+        this.ownerName = ownerName;
         this.currency = currency;
         this.status = AccountStatus.ACTIVE;
         this.createdAt = Instant.now();
