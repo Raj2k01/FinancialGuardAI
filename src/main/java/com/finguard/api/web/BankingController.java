@@ -8,6 +8,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+import com.finguard.api.service.TransactionProcessingService;
 
 import java.net.URI;
 import java.util.List;
@@ -18,9 +19,11 @@ import java.util.UUID;
 public class BankingController {
 
     private final BankingService bankingService;
+    private final TransactionProcessingService transactionProcessingService;
 
-    public BankingController(BankingService bankingService) {
+    public BankingController(BankingService bankingService, TransactionProcessingService transactionProcessingService) {
         this.bankingService = bankingService;
+        this.transactionProcessingService = transactionProcessingService;
     }
 
     @PostMapping("/accounts")
@@ -41,9 +44,7 @@ public class BankingController {
     }
 
     @PostMapping("/transactions")
-    public ResponseEntity<TransferView> createTransfer(
-            @RequestHeader("Idempotency-Key") String key,
-            @Valid @RequestBody CreateTransfer request
+    public ResponseEntity<TransactionProcessingService.TransactionProcessingResponse> createTransfer(@RequestHeader("Idempotency-Key") String key, @Valid @RequestBody CreateTransfer request
     ) {
 
         if (key.isBlank() || key.length() > 100) {
@@ -53,7 +54,10 @@ public class BankingController {
             );
         }
 
-        TransferView result = bankingService.createTransfer(key, request);
+        var result = transactionProcessingService.createAndAssess(
+                key,
+                request
+        );
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)

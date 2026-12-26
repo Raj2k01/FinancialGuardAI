@@ -2,6 +2,7 @@ package com.finguard.api.service;
 
 import com.finguard.api.domain.*;
 import com.finguard.api.repository.*;
+import com.finguard.api.web.FraudAssessmentResponse;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -9,7 +10,12 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
-import java.util.*;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 @Service
 public class FraudDetectionService {
@@ -23,6 +29,14 @@ public class FraudDetectionService {
     private static final BigDecimal VERY_HIGH_AMOUNT_THRESHOLD =
             new BigDecimal("100000.00");
 
+    private static final Duration NEW_ACCOUNT_THRESHOLD =
+            Duration.ofHours(24);
+
+    private static final Duration VELOCITY_WINDOW =
+            Duration.ofMinutes(10);
+
+    private static final long VELOCITY_LIMIT = 5;
+
     public FraudDetectionService(
             TransferRepository transferRepository,
             FraudAssessmentRepository assessmentRepository
@@ -32,43 +46,94 @@ public class FraudDetectionService {
     }
 
     @Transactional
-    public FraudAssessment assessTransaction(UUID transactionId) {
+    public FraudAssessmentResponse assessTransaction(
+            UUID transactionId
+    ) {
 
-        // Step 1: Find transaction
-        Transfer transaction = transferRepository.findById(transactionId)
+        Transfer transaction = transferRepository
+                .findById(transactionId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Transaction not found"
                 ));
 
-        // Step 2: Initialize risk score
         int riskScore = 0;
 
         Set<FraudRuleType> triggeredRules = new HashSet<>();
 
+        // RULE 1: AMOUNT-BASED DETECTION
+
         BigDecimal amount = transaction.getAmount();
 
-        // Step 3: Apply amount-based fraud rules
         if (amount.compareTo(VERY_HIGH_AMOUNT_THRESHOLD) > 0) {
 
             riskScore += 60;
 
-            triggeredRules.add(FraudRuleType.VERY_HIGH_AMOUNT);
+            triggeredRules.add(
+                    FraudRuleType.VERY_HIGH_AMOUNT
+            );
 
         } else if (amount.compareTo(HIGH_AMOUNT_THRESHOLD) > 0) {
 
             riskScore += 40;
 
-            triggeredRules.add(FraudRuleType.HIGH_AMOUNT);
+            triggeredRules.add(
+                    FraudRuleType.HIGH_AMOUNT
+            );
         }
 
-        // Step 4: Cap risk score at 100
+        // RULE 2: NEW ACCOUNT DETECTION
+
+        Account account = transaction.getAccount();
+
+        Instant accountCreatedAt = account.getCreatedAt();
+
+        // Evaluate account age when the transaction was created.
+        Instant transactionTime = transaction.getCreatedAt();
+
+        Duration accountAge = Duration.between(
+                accountCreatedAt,
+                transactionTime
+        );
+
+        if (!accountAge.isNegative()
+                && accountAge.compareTo(NEW_ACCOUNT_THRESHOLD) < 0) {
+
+            riskScore += 20;
+
+            triggeredRules.add(
+                    FraudRuleType.NEW_ACCOUNT
+            );
+        }
+
+        // RULE 3: TRANSACTION VELOCITY
+
+        Instant windowStart = transactionTime.minus(
+                VELOCITY_WINDOW
+        );
+
+        long transactionCount =
+                transferRepository.countTransactionsWithinWindow(
+                        account.getId(),
+                        windowStart,
+                        transactionTime
+                );
+
+        if (transactionCount > VELOCITY_LIMIT) {
+
+            riskScore += 30;
+
+            triggeredRules.add(
+                    FraudRuleType.HIGH_VELOCITY
+            );
+        }
+
+        // FINAL RISK SCORE
+
         riskScore = Math.min(riskScore, 100);
 
-        // Step 5: Determine risk level
         RiskLevel riskLevel = determineRiskLevel(riskScore);
 
-        // Step 6: Create assessment
         FraudAssessment assessment = new FraudAssessment(
                 transaction,
                 riskScore,
@@ -76,17 +141,19 @@ public class FraudDetectionService {
                 triggeredRules
         );
 
-        // Step 7: Save assessment
-        return assessmentRepository.save(assessment);
+        FraudAssessment savedAssessment =
+                assessmentRepository.save(assessment);
+
+        return FraudAssessmentResponse.from(savedAssessment);
     }
 
-    private RiskLevel determineRiskLevel(int riskScore) {
+    private RiskLevel determineRiskLevel(int score) {
 
-        if (riskScore >= 60) {
+        if (score >= 60) {
             return RiskLevel.HIGH;
         }
 
-        if (riskScore >= 30) {
+        if (score >= 30) {
             return RiskLevel.MEDIUM;
         }
 
@@ -94,20 +161,29 @@ public class FraudDetectionService {
     }
 
     @Transactional(readOnly = true)
-    public FraudAssessment getLatestAssessment(UUID transactionId) {
+    public FraudAssessmentResponse getLatestAssessment(
+            UUID transactionId
+    ) {
 
-        return assessmentRepository
+        FraudAssessment assessment = assessmentRepository
                 .findFirstByTransactionIdOrderByAssessedAtDesc(transactionId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Fraud assessment not found"
                 ));
+
+        return FraudAssessmentResponse.from(assessment);
     }
 
     @Transactional(readOnly = true)
-    public List<FraudAssessment> getAssessmentHistory(UUID transactionId) {
+    public List<FraudAssessmentResponse> getAssessmentHistory(
+            UUID transactionId
+    ) {
 
         return assessmentRepository
-                .findByTransactionIdOrderByAssessedAtDesc(transactionId);
+                .findByTransactionIdOrderByAssessedAtDesc(transactionId)
+                .stream()
+                .map(FraudAssessmentResponse::from)
+                .toList();
     }
 }
