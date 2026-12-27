@@ -1,11 +1,11 @@
 spring:
   application:
-    name: finguard-ai
+    name: finguard-api
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/finguard
-    username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD}
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/finguard}
+    username: ${DB_USERNAME:finguard}
+    password: ${DB_PASSWORD:}
 
   jpa:
     open-in-view: false
@@ -27,7 +27,7 @@ spring:
         enable.idempotence: true
 
     consumer:
-      group-id: finguard-event-consumers
+      group-id: fingaurd-event-consumers
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
@@ -37,7 +37,8 @@ spring:
 
 server:
   port: 8080
-
+  error:
+    include-message: never
 management:
   endpoints:
     web:
@@ -46,7 +47,7 @@ management:
 
 logging:
   level:
-    com.finguard.api: INFO
+    com.finguard.api: info
 
 finguard:
   kafka:
