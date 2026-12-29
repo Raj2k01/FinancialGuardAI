@@ -1,7 +1,8 @@
-package com.finguard.api.web;
+package com.finguard.api.controller;
 
 import com.finguard.api.service.FraudDetectionService;
 
+import com.finguard.api.web.FraudAssessmentResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 

@@ -1,4 +1,4 @@
-package com.finguard.api.web;
+package com.finguard.api.controller;
 
 import com.finguard.api.service.BankingService;
 import com.finguard.api.web.ApiDtos.*;
