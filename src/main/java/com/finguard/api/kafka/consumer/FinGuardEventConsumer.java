@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.finguard.api.domain.ProcessedEvent;
 import com.finguard.api.kafka.event.*;
 import com.finguard.api.repository.ProcessedEventRepository;
+import com.finguard.api.service.KafkaMetricsService;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,6 +18,8 @@ import org.springframework.retry.annotation.Backoff;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Component
 public class FinGuardEventConsumer {
@@ -26,14 +29,21 @@ public class FinGuardEventConsumer {
 
     private final ObjectMapper objectMapper;
     private final ProcessedEventRepository repository;
+    private final KafkaMetricsService kafkaMetricsService;
 
     public FinGuardEventConsumer(
             ObjectMapper objectMapper,
-            ProcessedEventRepository repository
+            ProcessedEventRepository repository,
+            KafkaMetricsService kafkaMetricsService
     ) {
         this.objectMapper = objectMapper;
         this.repository = repository;
+        this.kafkaMetricsService = kafkaMetricsService;
     }
+
+    // ==========================================
+    // 1. TRANSACTION EVENT CONSUMER
+    // ==========================================
 
     @RetryableTopic(
             attempts = "3",
@@ -58,6 +68,10 @@ public class FinGuardEventConsumer {
                         "transaction-consumer"
                 );
 
+        // ==========================================
+        // DUPLICATE EVENT CHECK
+        // ==========================================
+
         if (repository.existsById(id)) {
 
             log.info(
@@ -65,8 +79,16 @@ public class FinGuardEventConsumer {
                     event.eventId()
             );
 
+            kafkaMetricsService.recordDuplicateEvent(
+                    "transaction"
+            );
+
             return;
         }
+
+        // ==========================================
+        // PROCESS TRANSACTION EVENT
+        // ==========================================
 
         log.info(
                 "Transaction event received: transactionId={}, amount={}",
@@ -80,7 +102,28 @@ public class FinGuardEventConsumer {
                         "transaction-consumer"
                 )
         );
+
+        // ==========================================
+        // RECORD METRIC AFTER DATABASE COMMIT
+        // ==========================================
+
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+
+                    @Override
+                    public void afterCommit() {
+
+                        kafkaMetricsService.recordEventProcessed(
+                                "transaction"
+                        );
+                    }
+                }
+        );
     }
+
+    // ==========================================
+    // 2. FRAUD ASSESSMENT EVENT CONSUMER
+    // ==========================================
 
     @RetryableTopic(
             attempts = "3",
@@ -105,6 +148,10 @@ public class FinGuardEventConsumer {
                         "fraud-consumer"
                 );
 
+        // ==========================================
+        // DUPLICATE EVENT CHECK
+        // ==========================================
+
         if (repository.existsById(id)) {
 
             log.info(
@@ -112,8 +159,16 @@ public class FinGuardEventConsumer {
                     event.eventId()
             );
 
+            kafkaMetricsService.recordDuplicateEvent(
+                    "fraud"
+            );
+
             return;
         }
+
+        // ==========================================
+        // PROCESS FRAUD EVENT
+        // ==========================================
 
         log.info(
                 "Fraud event received: transactionId={}, score={}, level={}",
@@ -128,7 +183,28 @@ public class FinGuardEventConsumer {
                         "fraud-consumer"
                 )
         );
+
+        // ==========================================
+        // RECORD METRIC AFTER DATABASE COMMIT
+        // ==========================================
+
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+
+                    @Override
+                    public void afterCommit() {
+
+                        kafkaMetricsService.recordEventProcessed(
+                                "fraud"
+                        );
+                    }
+                }
+        );
     }
+
+    // ==========================================
+    // 3. DEAD LETTER TOPIC HANDLER
+    // ==========================================
 
     @DltHandler
     public void handleDeadLetter(String message) {
@@ -137,5 +213,7 @@ public class FinGuardEventConsumer {
                 "Message moved to dead-letter topic: {}",
                 message
         );
+
+        kafkaMetricsService.recordDeadLetterEvent();
     }
 }

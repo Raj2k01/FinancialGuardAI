@@ -1,5 +1,21 @@
+# IntelliJ and build files
 target/
 .idea/
 *.iml
+
+# Environment files
 .env
 .DS_Store
+
+# ML datasets
+fraud-ml-service/data/
+fraud-ml-service/data copy/
+
+# ML model artifacts
+fraud-ml-service/models/*.joblib
+
+# Python files
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/

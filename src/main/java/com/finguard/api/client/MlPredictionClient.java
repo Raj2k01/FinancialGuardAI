@@ -8,9 +8,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientRequestException;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 import java.time.Duration;
+import java.util.concurrent.TimeoutException;
 
 @Component
 public class MlPredictionClient {
@@ -29,9 +31,7 @@ public class MlPredictionClient {
     public MlPredictionResponse predict(
             MlPredictionRequest request
     ) {
-
         try {
-
             MlPredictionResponse response = webClient
                     .post()
                     .uri("/predict")
@@ -39,10 +39,11 @@ public class MlPredictionClient {
                     .bodyValue(request)
                     .retrieve()
                     .bodyToMono(MlPredictionResponse.class)
-                    .block(timeout);
+                    .timeout(timeout)
+                    .block();
 
             if (response == null) {
-                throw new IllegalStateException(
+                throw new MlServiceException(
                         "ML service returned an empty response"
                 );
             }
@@ -50,13 +51,26 @@ public class MlPredictionClient {
             return response;
 
         } catch (WebClientResponseException ex) {
-
-            throw new IllegalStateException(
-                    "ML service returned HTTP "
-                            + ex.getStatusCode().value(),
+            throw new MlServiceException(
+                    "ML service returned HTTP " +
+                            ex.getStatusCode().value(),
                     ex
             );
 
+        } catch (WebClientRequestException ex) {
+            throw new MlServiceException(
+                    "Cannot connect to ML service",
+                    ex
+            );
+
+        } catch (RuntimeException ex) {
+            if (ex.getCause() instanceof TimeoutException) {
+                throw new MlServiceException(
+                        "ML service request timed out",
+                        ex
+                );
+            }
+            throw ex;
         }
     }
 }

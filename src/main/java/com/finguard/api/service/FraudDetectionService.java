@@ -8,6 +8,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -22,6 +24,7 @@ public class FraudDetectionService {
 
     private final TransferRepository transferRepository;
     private final FraudAssessmentRepository assessmentRepository;
+    private final FraudMetricsService fraudMetricsService;
 
     private static final BigDecimal HIGH_AMOUNT_THRESHOLD =
             new BigDecimal("50000.00");
@@ -39,10 +42,11 @@ public class FraudDetectionService {
 
     public FraudDetectionService(
             TransferRepository transferRepository,
-            FraudAssessmentRepository assessmentRepository
+            FraudAssessmentRepository assessmentRepository, FraudMetricsService fraudMetricsService
     ) {
         this.transferRepository = transferRepository;
         this.assessmentRepository = assessmentRepository;
+        this.fraudMetricsService = fraudMetricsService;
     }
 
     @Transactional

@@ -27,6 +27,6 @@ class BankingServiceTest {
     var previous=new com.finguard.api.domain.Transfer(account,"same",new BigDecimal("50.00"),"ACC200");
     when(transfers.findByIdempotencyKey("same")).thenReturn(Optional.of(previous));
     var result=new BankingService(accounts,transfers).createTransfer("same",new CreateTransfer(account.getId(),new BigDecimal("50.00"),"ACC200"));
-    assertEquals(previous.id,result.id()); verify(transfers,never()).save(any());
+    assertEquals(previous.getId(),result.id()); verify(transfers,never()).save(any());
   }
 }

@@ -35,20 +35,39 @@ spring:
     listener:
       ack-mode: record
 
+
 server:
   port: 8080
+
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics,prometheus
+
+  endpoint:
+    health:
+      show-details: when_authorized
+
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
 
 logging:
   level:
     com.finguard.api: INFO
 
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [requestId=%X{requestId:-N/A}] %logger{36} - %msg%n"
+
 finguard:
   kafka:
     transaction-topic: finguard.transaction.created.v1
     fraud-topic: finguard.fraud.assessed.v1
+
+fraud:
+  ml:
+    base-url: ${FRAUD_ML_BASE_URL:http://localhost:8000}
+    timeout-seconds: 5
