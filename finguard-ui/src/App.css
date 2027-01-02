@@ -490,6 +490,51 @@ td {
   margin-top: 25px;
   font-size: 13px;
 }
+.account-card select {
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: white;
+  outline: none;
+}
+
+.account-card select:focus {
+  border-color: #2563eb;
+}
+
+/* ==========================================
+   TRANSACTION DETAILS
+========================================== */
+
+.transaction-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 25px;
+}
+
+.transaction-details p {
+  overflow-wrap: anywhere;
+}
+
+.transaction-fraud-result {
+  margin-top: 25px;
+  padding-top: 20px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.transaction-fraud-result h3 {
+  margin-bottom: 20px;
+}
+
+.transaction-fraud-result li {
+  margin-bottom: 8px;
+}
+
+@media (max-width: 700px) {
+  .transaction-details {
+    grid-template-columns: 1fr;
+  }
+}
 
 @media (max-width: 1000px) {
   .monitoring-grid {

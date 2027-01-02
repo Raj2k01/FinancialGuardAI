@@ -1,6 +1,9 @@
 import apiClient from "./apiClient";
 
-export async function createTransaction(transactionData, idempotencyKey) {
+export async function createTransaction(
+  transactionData,
+  idempotencyKey
+) {
   const response = await apiClient.post(
     "/transactions",
     transactionData,
