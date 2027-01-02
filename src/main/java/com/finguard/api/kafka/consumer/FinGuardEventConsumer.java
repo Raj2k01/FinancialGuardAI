@@ -3,7 +3,8 @@ package com.finguard.api.kafka.consumer;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import com.finguard.api.domain.ProcessedEvent;
-import com.finguard.api.kafka.event.*;
+import com.finguard.api.kafka.event.FraudAssessedEvent;
+import com.finguard.api.kafka.event.TransactionCreatedEvent;
 import com.finguard.api.repository.ProcessedEventRepository;
 import com.finguard.api.service.KafkaMetricsService;
 
@@ -30,6 +31,10 @@ public class FinGuardEventConsumer {
     private final ObjectMapper objectMapper;
     private final ProcessedEventRepository repository;
     private final KafkaMetricsService kafkaMetricsService;
+
+    // ==========================================
+    // CONSTRUCTOR
+    // ==========================================
 
     public FinGuardEventConsumer(
             ObjectMapper objectMapper,
@@ -68,9 +73,9 @@ public class FinGuardEventConsumer {
                         "transaction-consumer"
                 );
 
-        // ==========================================
+        // ------------------------------------------
         // DUPLICATE EVENT CHECK
-        // ==========================================
+        // ------------------------------------------
 
         if (repository.existsById(id)) {
 
@@ -79,16 +84,17 @@ public class FinGuardEventConsumer {
                     event.eventId()
             );
 
-            kafkaMetricsService.recordDuplicateEvent(
-                    "transaction"
+            recordMetricAfterCommit(
+                    "transaction",
+                    true
             );
 
             return;
         }
 
-        // ==========================================
+        // ------------------------------------------
         // PROCESS TRANSACTION EVENT
-        // ==========================================
+        // ------------------------------------------
 
         log.info(
                 "Transaction event received: transactionId={}, amount={}",
@@ -103,21 +109,13 @@ public class FinGuardEventConsumer {
                 )
         );
 
-        // ==========================================
-        // RECORD METRIC AFTER DATABASE COMMIT
-        // ==========================================
+        // ------------------------------------------
+        // RECORD SUCCESSFUL PROCESSING
+        // ------------------------------------------
 
-        TransactionSynchronizationManager.registerSynchronization(
-                new TransactionSynchronization() {
-
-                    @Override
-                    public void afterCommit() {
-
-                        kafkaMetricsService.recordEventProcessed(
-                                "transaction"
-                        );
-                    }
-                }
+        recordMetricAfterCommit(
+                "transaction",
+                false
         );
     }
 
@@ -148,9 +146,9 @@ public class FinGuardEventConsumer {
                         "fraud-consumer"
                 );
 
-        // ==========================================
+        // ------------------------------------------
         // DUPLICATE EVENT CHECK
-        // ==========================================
+        // ------------------------------------------
 
         if (repository.existsById(id)) {
 
@@ -159,16 +157,17 @@ public class FinGuardEventConsumer {
                     event.eventId()
             );
 
-            kafkaMetricsService.recordDuplicateEvent(
-                    "fraud"
+            recordMetricAfterCommit(
+                    "fraud",
+                    true
             );
 
             return;
         }
 
-        // ==========================================
+        // ------------------------------------------
         // PROCESS FRAUD EVENT
-        // ==========================================
+        // ------------------------------------------
 
         log.info(
                 "Fraud event received: transactionId={}, score={}, level={}",
@@ -184,9 +183,31 @@ public class FinGuardEventConsumer {
                 )
         );
 
-        // ==========================================
-        // RECORD METRIC AFTER DATABASE COMMIT
-        // ==========================================
+        // ------------------------------------------
+        // RECORD SUCCESSFUL PROCESSING
+        // ------------------------------------------
+
+        recordMetricAfterCommit(
+                "fraud",
+                false
+        );
+    }
+
+    // ==========================================
+    // 3. RECORD METRICS AFTER DATABASE COMMIT
+    // ==========================================
+
+    private void recordMetricAfterCommit(
+            String eventType,
+            boolean duplicate
+    ) {
+
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+
+            throw new IllegalStateException(
+                    "No active transaction synchronization for Kafka metrics"
+            );
+        }
 
         TransactionSynchronizationManager.registerSynchronization(
                 new TransactionSynchronization() {
@@ -194,23 +215,32 @@ public class FinGuardEventConsumer {
                     @Override
                     public void afterCommit() {
 
-                        kafkaMetricsService.recordEventProcessed(
-                                "fraud"
-                        );
+                        if (duplicate) {
+
+                            kafkaMetricsService.recordDuplicateEvent(
+                                    eventType
+                            );
+
+                        } else {
+
+                            kafkaMetricsService.recordEventProcessed(
+                                    eventType
+                            );
+                        }
                     }
                 }
         );
     }
 
     // ==========================================
-    // 3. DEAD LETTER TOPIC HANDLER
+    // 4. DEAD LETTER TOPIC HANDLER
     // ==========================================
 
     @DltHandler
     public void handleDeadLetter(String message) {
 
         log.error(
-                "Message moved to dead-letter topic: {}",
+                "Message received by dead-letter handler: {}",
                 message
         );
 
