@@ -5,8 +5,10 @@ import com.finguard.api.domain.Transfer;
 import com.finguard.api.dto.ml.TransactionFeatures;
 import com.finguard.api.repository.TransferRepository;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -25,14 +27,34 @@ public class TransactionFeatureExtractor {
         this.transferRepository = transferRepository;
     }
 
+    // ==========================================
+    // 1. LOAD TRANSFER INSIDE TRANSACTION
+    // ==========================================
+
     @Transactional(readOnly = true)
+    public TransactionFeatures extractByTransferId(
+            UUID transferId
+    ) {
+
+        Transfer transfer = transferRepository
+                .findById(transferId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Transfer not found"
+                ));
+
+        // The Account association can now be
+        // initialized inside this transaction.
+        return extract(transfer);
+    }
+
+    // ==========================================
+    // 2. EXTRACT TRANSACTION FEATURES
+    // ==========================================
+
     public TransactionFeatures extract(
             Transfer transfer
     ) {
-
-        // ==========================================
-        // 1. BASIC TRANSACTION DATA
-        // ==========================================
 
         Account account = transfer.getAccount();
 
@@ -50,7 +72,7 @@ public class TransactionFeatureExtractor {
                 transfer.getDestinationAccount();
 
         // ==========================================
-        // 2. ACCOUNT AGE
+        // FEATURE 1: ACCOUNT AGE
         // ==========================================
 
         long accountAgeDays = Math.max(
@@ -62,7 +84,7 @@ public class TransactionFeatureExtractor {
         );
 
         // ==========================================
-        // 3. TRANSACTIONS IN LAST 1 HOUR
+        // FEATURE 2: TRANSACTIONS LAST 1 HOUR
         // ==========================================
 
         Instant oneHourAgo = transactionTime.minus(
@@ -78,7 +100,7 @@ public class TransactionFeatureExtractor {
                 );
 
         // ==========================================
-        // 4. AMOUNT IN LAST 24 HOURS
+        // FEATURE 3: AMOUNT LAST 24 HOURS
         // ==========================================
 
         Instant twentyFourHoursAgo =
@@ -95,7 +117,7 @@ public class TransactionFeatureExtractor {
                 );
 
         // ==========================================
-        // 5. NEW DESTINATION CHECK
+        // FEATURE 4: NEW DESTINATION
         // ==========================================
 
         long previousDestinationCount =
@@ -110,7 +132,7 @@ public class TransactionFeatureExtractor {
                 previousDestinationCount == 0;
 
         // ==========================================
-        // 6. BUILD FEATURE DTO
+        // BUILD RESPONSE
         // ==========================================
 
         return new TransactionFeatures(

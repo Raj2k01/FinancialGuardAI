@@ -1,7 +1,6 @@
 package com.finguard.api.domain;
 
 import jakarta.persistence.*;
-import org.apache.kafka.common.protocol.types.Field;
 
 import java.math.BigDecimal;
 import java.time.Instant;
